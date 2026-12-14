@@ -46,7 +46,7 @@ jobs:
             STAGE="${{ inputs.stage }}"; ISSUE="${{ inputs.issue }}"
           else
             BEFORE="${{ github.event.before }}"
-            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then BEFORE="${{ github.sha }}~1"; fi
+            if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BEFORE="${{ github.sha }}~1"; fi
             CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
             echo "$CHANGED"
             MAIN=false; [ "${GITHUB_REF_NAME}" = "main" ] && MAIN=true
