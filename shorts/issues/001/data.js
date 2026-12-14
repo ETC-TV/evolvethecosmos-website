@@ -120,3 +120,4 @@ const COVERS = {
   v2: { kicker: 'FILE DOW-UAP-D276', title: "THE SMOKE OBJECT AARO CAN'T EXPLAIN", stamp: 'DOCUMENTED · TESTIMONY', color: '#fcd34d' },
   v3: { kicker: 'NEW STUDY · 36 VIDEOS', title: "THE UFO VIDEOS AREN'T ORIGINALS", stamp: 'DOCUMENTED · PREPRINT', color: '#6ee7b7' }
 };
+// render test 2026-12-14T04:32:05Z
