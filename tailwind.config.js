@@ -1,6 +1,6 @@
 // Title: Evolve The Cosmos — Tailwind config (brand colors and fonts)
 module.exports = {
-  content: ['./index.html', './main.js'],
+  content: ['./index.html', './briefs/**/*.html', './main.js'],
   theme: {
     extend: {
       colors: { deep: '#030308', cyan: { glow: '#00f5ff' }, violet: { glow: '#7b2fff' }, ink: '#e8e8f0', dim: '#8a8aa8' },
