@@ -1,11 +1,18 @@
 # Title: UAP Research Desk — weekly shorts: voice, render, and schedule approved posts
-# Run from the Actions tab or the API (workflow_dispatch). Stages:
-#   voice  - voices shorts/issues/NNN with ElevenLabs (Manu) and commits voice/*.mp3 + word timings to the run's branch
-#   render - renders the videos, mixes in the voice, and puts finals, covers and check stills on the draft release "shorts-NNN"
-#   post   - after Papi approves: schedules the finals from that draft release per shorts/issues/NNN/posts.json (once only)
-#   check  - lists the Upload-Post profiles and connected accounts; posts nothing
+# Triggered by pushing files (Claude's cloud sessions can push but cannot start workflows), or by hand from the Actions tab.
+#   push shorts/issues/NNN/scripts.json (any branch but main) -> voice : voices the scripts as Manu, commits voice/*.mp3 + timings
+#   push shorts/issues/NNN/data.js      (any branch but main) -> render: renders + mixes, puts finals on draft release "shorts-NNN"
+#   push shorts/issues/NNN/posts.json   (main only, = Papi approved) -> post: schedules the finals on Upload-Post, once only
+#   push shorts/check.txt (any branch)                                -> check: lists connected Upload-Post accounts
+# Every run writes its result to the draft release notes of "shorts-NNN" (or "shorts-check"), where the cloud session reads it.
 name: UAP shorts
 on:
+  push:
+    paths:
+      - "shorts/issues/*/scripts.json"
+      - "shorts/issues/*/data.js"
+      - "shorts/issues/*/posts.json"
+      - "shorts/check.txt"
   workflow_dispatch:
     inputs:
       stage:
@@ -20,83 +27,119 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: uap-shorts-${{ inputs.issue }}
+  group: uap-shorts-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
-      ISSUE: ${{ inputs.issue }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Check inputs
-        run: |
-          [[ "$ISSUE" =~ ^[0-9]{3}$ ]] || { echo "issue must be three digits"; exit 1; }
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Work out the stage and issue
+        id: plan
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            STAGE="${{ inputs.stage }}"; ISSUE="${{ inputs.issue }}"
+          else
+            BEFORE="${{ github.event.before }}"
+            if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BEFORE="${{ github.sha }}~1"; fi
+            CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
+            echo "$CHANGED"
+            MAIN=false; [ "${GITHUB_REF_NAME}" = "main" ] && MAIN=true
+            STAGE=""; ISSUE=""
+            pick() { echo "$CHANGED" | grep -E "^shorts/issues/[0-9]{3}/$1$" | head -1 | cut -d/ -f3; }
+            if $MAIN; then
+              ISSUE=$(pick posts.json); [ -n "$ISSUE" ] && STAGE=post
+            else
+              ISSUE=$(pick data.js); [ -n "$ISSUE" ] && STAGE=render
+              if [ -z "$STAGE" ]; then ISSUE=$(pick scripts.json); [ -n "$ISSUE" ] && STAGE=voice; fi
+            fi
+            if [ -z "$STAGE" ] && echo "$CHANGED" | grep -qx shorts/check.txt; then STAGE=check; fi
+          fi
+          if [ "$STAGE" != "check" ] && [ -n "$STAGE" ] && ! [[ "$ISSUE" =~ ^[0-9]{3}$ ]]; then echo "bad issue '$ISSUE'"; exit 1; fi
+          [ "$STAGE" = "check" ] && ISSUE=check
+          echo "stage=$STAGE" >> "$GITHUB_OUTPUT"; echo "issue=$ISSUE" >> "$GITHUB_OUTPUT"
+          echo "Stage: ${STAGE:-none}  Issue: ${ISSUE:-none}"
       - uses: actions/setup-node@v4
+        if: steps.plan.outputs.stage != ''
         with:
           node-version: 22
       - name: Install ffmpeg
-        if: inputs.stage == 'voice' || inputs.stage == 'render'
+        if: steps.plan.outputs.stage == 'voice' || steps.plan.outputs.stage == 'render'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
       - name: Voice the scripts
-        if: inputs.stage == 'voice'
+        if: steps.plan.outputs.stage == 'voice'
         working-directory: shorts
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-        run: node voice.js "issues/$ISSUE"
-      - name: Commit the voice takes
-        if: inputs.stage == 'voice'
+          ISSUE: ${{ steps.plan.outputs.issue }}
         run: |
-          git config user.name "uap-shorts-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          set -o pipefail
+          node voice.js "issues/$ISSUE" 2>&1 | tee ../stage.log
+          cd .. && git config user.name "uap-shorts-bot" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "shorts/issues/$ISSUE/voice"
-          git commit -m "Voice takes for UAP shorts issue $ISSUE" && git push origin "HEAD:${GITHUB_REF_NAME}" || echo "nothing to commit"
+          git commit -m "Voice takes for UAP shorts issue $ISSUE" && git push origin "HEAD:${GITHUB_REF_NAME}" || echo "nothing new to commit"
 
-      - name: Install the renderer
-        if: inputs.stage == 'render'
-        working-directory: shorts
-        run: |
-          npm i --no-save --no-package-lock playwright@1
-          npx playwright install --with-deps chromium
       - name: Render and mix
-        if: inputs.stage == 'render'
+        if: steps.plan.outputs.stage == 'render'
         working-directory: shorts
+        env:
+          ISSUE: ${{ steps.plan.outputs.issue }}
         run: |
-          test -d "issues/$ISSUE/voice" || { echo "run the voice stage first"; exit 1; }
+          set -o pipefail
+          test -d "issues/$ISSUE/voice" || { echo "no voice takes yet: push scripts.json first" | tee ../stage.log; exit 1; }
+          npm i --no-save --no-package-lock playwright@1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
           node apply-voice.js "issues/$ISSUE"
-          node make.js "issues/$ISSUE" 2>&1 | tee render.log
-          if grep -q MISMATCH render.log; then echo "word timing mismatch, see log"; exit 1; fi
-          bash mux.sh "issues/$ISSUE"
-      - name: Put the files on the draft release
-        if: inputs.stage == 'render'
-        run: |
-          T="shorts-$ISSUE"; D="shorts/issues/$ISSUE"
-          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" --draft --title "UAP shorts, issue $ISSUE" --notes "Draft. Not scheduled." --target "$GITHUB_SHA"
+          node make.js "issues/$ISSUE" 2>&1 | tee ../stage.log
+          if grep -q MISMATCH ../stage.log; then echo "word timing mismatch" | tee -a ../stage.log; exit 1; fi
+          bash mux.sh "issues/$ISSUE" 2>&1 | tee -a ../stage.log
+          T="shorts-$ISSUE"; D="issues/$ISSUE"
+          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" --draft --title "UAP shorts, issue $ISSUE" --notes "Draft." --target "$GITHUB_SHA"
           gh release upload "$T" --clobber "$D"/final/*.mp4 "$D"/out/*-cover.png "$D"/out/*_check_*.jpg
 
       - name: Schedule the approved posts
-        if: inputs.stage == 'post'
+        if: steps.plan.outputs.stage == 'post'
         env:
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+          ISSUE: ${{ steps.plan.outputs.issue }}
         run: |
           T="shorts-$ISSUE"; D="shorts/issues/$ISSUE"
-          test -f "$D/posts.json" || { echo "no posts.json for issue $ISSUE"; exit 1; }
-          if gh release view "$T" --json body -q .body | grep -q '^SCHEDULED'; then echo "issue $ISSUE is already scheduled; not posting twice"; exit 1; fi
+          if gh release view "$T" --json body -q .body | grep -q 'SCHEDULED'; then echo "issue $ISSUE is already scheduled; not posting twice" | tee stage.log; exit 0; fi
           mkdir -p "$D/final"
           gh release download "$T" --pattern '*.mp4' --dir "$D/final" --clobber
-          rc=0; node shorts/post.js "issues/$ISSUE" | tee post.log || rc=$?
-          # Mark the release as soon as anything was scheduled, so a re-run can never post the same video twice.
-          if grep -q '^OK ' post.log; then
-            gh release edit "$T" --notes "SCHEDULED $(date -u +%FT%TZ) by run $GITHUB_RUN_ID
-          $(cat post.log)"
-          fi
+          set +e; node shorts/post.js "issues/$ISSUE" 2>&1 | tee stage.log; rc=${PIPESTATUS[0]}; set -e
+          # Mark as scheduled as soon as anything went out, so a re-run can never post the same video twice.
+          if grep -q '^OK ' stage.log; then { echo "SCHEDULED at $(date -u +%FT%TZ)"; cat stage.log; } > s2 && mv s2 stage.log; fi
           exit $rc
 
       - name: Check the posting account
-        if: inputs.stage == 'check'
+        if: steps.plan.outputs.stage == 'check'
         env:
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
-        run: node shorts/post.js --check
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          set -o pipefail
+          { [ -n "$ELEVENLABS_API_KEY" ] && echo "ELEVENLABS_API_KEY: set" || echo "ELEVENLABS_API_KEY: missing"
+            node shorts/post.js --check; } 2>&1 | tee stage.log
+
+      - name: Report the result on the release notes
+        if: always() && steps.plan.outputs.stage != ''
+        env:
+          ISSUE: ${{ steps.plan.outputs.issue }}
+          STAGE: ${{ steps.plan.outputs.stage }}
+          RESULT: ${{ job.status }}
+        run: |
+          T="shorts-$ISSUE"
+          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" --draft --title "UAP shorts, $ISSUE" --notes "Draft." --target "$GITHUB_SHA"
+          OLD=$(gh release view "$T" --json body -q .body | grep -m1 '^SCHEDULED' || true)
+          [ "$STAGE" = "post" ] && grep -q '^SCHEDULED' stage.log 2>/dev/null && OLD=""
+          { [ -n "$OLD" ] && echo "$OLD"
+            echo "LAST: stage=$STAGE result=$RESULT run=$GITHUB_RUN_ID sha=${GITHUB_SHA:0:7} at=$(date -u +%FT%TZ)"
+            echo '```'; tail -c 3000 stage.log 2>/dev/null || echo "(no log)"; echo '```'; } > notes.md
+          gh release edit "$T" --notes-file notes.md
