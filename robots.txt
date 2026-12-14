@@ -1,0 +1,8 @@
+# Title: Evolve The Cosmos — robots.txt
+User-agent: *
+Allow: /
+Disallow: /shorts/
+Disallow: /tools/
+Disallow: /src/
+
+Sitemap: https://evolvethecosmos.com/sitemap.xml
