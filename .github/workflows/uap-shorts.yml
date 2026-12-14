@@ -1,0 +1,102 @@
+# Title: UAP Research Desk — weekly shorts: voice, render, and schedule approved posts
+# Run from the Actions tab or the API (workflow_dispatch). Stages:
+#   voice  - voices shorts/issues/NNN with ElevenLabs (Manu) and commits voice/*.mp3 + word timings to the run's branch
+#   render - renders the videos, mixes in the voice, and puts finals, covers and check stills on the draft release "shorts-NNN"
+#   post   - after Papi approves: schedules the finals from that draft release per shorts/issues/NNN/posts.json (once only)
+#   check  - lists the Upload-Post profiles and connected accounts; posts nothing
+name: UAP shorts
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: voice, render, post or check
+        required: true
+        type: choice
+        options: [voice, render, post, check]
+      issue:
+        description: Issue number, three digits (e.g. 002)
+        required: true
+        default: "001"
+permissions:
+  contents: write
+concurrency:
+  group: uap-shorts-${{ inputs.issue }}
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ISSUE: ${{ inputs.issue }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check inputs
+        run: |
+          [[ "$ISSUE" =~ ^[0-9]{3}$ ]] || { echo "issue must be three digits"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install ffmpeg
+        if: inputs.stage == 'voice' || inputs.stage == 'render'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Voice the scripts
+        if: inputs.stage == 'voice'
+        working-directory: shorts
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: node voice.js "issues/$ISSUE"
+      - name: Commit the voice takes
+        if: inputs.stage == 'voice'
+        run: |
+          git config user.name "uap-shorts-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "shorts/issues/$ISSUE/voice"
+          git commit -m "Voice takes for UAP shorts issue $ISSUE" && git push origin "HEAD:${GITHUB_REF_NAME}" || echo "nothing to commit"
+
+      - name: Install the renderer
+        if: inputs.stage == 'render'
+        working-directory: shorts
+        run: |
+          npm i --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Render and mix
+        if: inputs.stage == 'render'
+        working-directory: shorts
+        run: |
+          test -d "issues/$ISSUE/voice" || { echo "run the voice stage first"; exit 1; }
+          node apply-voice.js "issues/$ISSUE"
+          node make.js "issues/$ISSUE" 2>&1 | tee render.log
+          if grep -q MISMATCH render.log; then echo "word timing mismatch, see log"; exit 1; fi
+          bash mux.sh "issues/$ISSUE"
+      - name: Put the files on the draft release
+        if: inputs.stage == 'render'
+        run: |
+          T="shorts-$ISSUE"; D="shorts/issues/$ISSUE"
+          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" --draft --title "UAP shorts, issue $ISSUE" --notes "Draft. Not scheduled." --target "$GITHUB_SHA"
+          gh release upload "$T" --clobber "$D"/final/*.mp4 "$D"/out/*-cover.png "$D"/out/*_check_*.jpg
+
+      - name: Schedule the approved posts
+        if: inputs.stage == 'post'
+        env:
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+        run: |
+          T="shorts-$ISSUE"; D="shorts/issues/$ISSUE"
+          test -f "$D/posts.json" || { echo "no posts.json for issue $ISSUE"; exit 1; }
+          if gh release view "$T" --json body -q .body | grep -q '^SCHEDULED'; then echo "issue $ISSUE is already scheduled; not posting twice"; exit 1; fi
+          mkdir -p "$D/final"
+          gh release download "$T" --pattern '*.mp4' --dir "$D/final" --clobber
+          rc=0; node shorts/post.js "issues/$ISSUE" | tee post.log || rc=$?
+          # Mark the release as soon as anything was scheduled, so a re-run can never post the same video twice.
+          if grep -q '^OK ' post.log; then
+            gh release edit "$T" --notes "SCHEDULED $(date -u +%FT%TZ) by run $GITHUB_RUN_ID
+          $(cat post.log)"
+          fi
+          exit $rc
+
+      - name: Check the posting account
+        if: inputs.stage == 'check'
+        env:
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+        run: node shorts/post.js --check
