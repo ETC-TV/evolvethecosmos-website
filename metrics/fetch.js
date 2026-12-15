@@ -25,8 +25,9 @@ async function youtube() {
   let subscribers = null;
   try {
     const html = await get(`https://www.youtube.com/channel/${YT_CHANNEL}`, { cookie: "CONSENT=YES+1" });
-    const m = html.match(/"([\d.,]+[KM]?) subscribers?"/);
+    const m = html.match(/"([\d.,]+[KM]?) subscribers?"/) || html.match(/([\d.,]+[KM]?)\s*subscribers?/);
     if (m) subscribers = m[1];
+    else console.error("youtube subscribers: not in page;", (html.match(/.{80}subscriber.{80}/) || ["no 'subscriber' text"])[0]);
   } catch (e) { console.error("youtube subscribers:", e.message); }
   return { subscribers, videos };
 }
