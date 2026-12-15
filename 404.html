@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<!--
+  Title: Evolve The Cosmos — 404 page (Netlify serves this for any missing URL)
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Page not found | Evolve The Cosmos</title>
+<meta name="robots" content="noindex">
+<link rel="alternate" type="application/rss+xml" title="UAP Research Desk" href="/briefs/feed.xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<script src="/main.js" defer></script>
+</head>
+<body class="font-body text-ink text-lg antialiased">
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="grid-bg fixed inset-0 z-0 pointer-events-none" aria-hidden="true"></div>
+
+<div class="relative z-10">
+  <header class="sticky top-0 z-40 bg-deep/80 backdrop-blur border-b border-cyan-glow/10">
+    <nav class="max-w-6xl mx-auto px-5 py-4 flex items-center justify-between gap-4">
+      <a href="/" class="font-display font-bold tracking-widest text-sm text-ink">EVOLVE<span class="text-cyan-glow">·</span>THE<span class="text-cyan-glow">·</span>COSMOS</a>
+      <div class="flex items-center gap-6">
+        <a href="/briefs/" class="hidden sm:inline text-dim text-base hover:text-cyan-glow">All briefs</a>
+        <a href="#signup" class="btn btn-ghost !py-2 !px-4 whitespace-nowrap">FREE BRIEF</a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-5 py-14">
+    <section class="card rounded-xl p-8 md:p-12 text-center">
+      <p class="tag inline-block bg-cyan-glow/10 text-cyan-glow">ERROR 404 · SIGNAL LOST</p>
+      <h1 class="font-display font-black text-3xl md:text-5xl mt-5 leading-tight glow">This page is unidentified.</h1>
+      <p class="mt-4 text-xl text-dim">We couldn't find anything at this address. It may have moved, or the link may be mistyped.</p>
+      <div class="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
+        <a href="/" class="btn btn-primary">GO TO THE HOME PAGE</a>
+        <a href="/briefs/" class="btn btn-ghost">BROWSE ALL BRIEFS</a>
+      </div>
+    </section>
+
+    <section id="signup" class="mt-14">
+      <div class="card rounded-xl p-8 md:p-12 text-center">
+        <h2 class="font-display font-bold text-3xl">Get the next issue free</h2>
+        <p class="mt-3 text-dim">The top UAP stories of the week, rated and sourced. Every Friday.</p>
+        <form id="signup-form" class="mt-8 flex flex-col sm:flex-row gap-3" novalidate>
+          <label for="email" class="sr-only">Email address</label>
+          <input id="email" name="email_address" type="email" required autocomplete="email" placeholder="you@example.com"
+                 class="flex-1 bg-deep border border-cyan-glow/30 rounded px-4 py-3 text-ink placeholder-dim focus:border-cyan-glow outline-none">
+          <button type="submit" class="btn btn-primary">SUBSCRIBE</button>
+        </form>
+        <div id="signup-status" role="status" aria-live="polite" class="hidden mt-5 rounded px-4 py-3 text-base"></div>
+        <p class="mt-4 text-sm text-dim">By subscribing you agree to our <a href="/privacy-policy" class="underline hover:text-cyan-glow">Privacy Policy</a>.</p>
+      </div>
+    </section>
+
+    <p class="mt-10 text-sm text-dim border border-dim/30 rounded-lg p-6">The UAP Research Desk publishes research summaries and analysis of public information. It does not claim that any unidentified phenomenon is extraterrestrial, non-human or otherwise explained. Evidence ratings describe the type of source, not whether a claim is true. Always read the primary source before drawing conclusions. Evolve The Cosmos LLC is not affiliated with any government agency.</p>
+  </main>
+
+  <footer class="border-t border-cyan-glow/10">
+    <div class="max-w-6xl mx-auto px-5 py-8 flex flex-col md:flex-row gap-4 justify-between text-sm text-dim">
+      <p>© <span id="year">2026</span> Evolve The Cosmos LLC</p>
+      <div class="flex gap-6">
+        <a href="/" class="hover:text-cyan-glow">Home</a>
+        <a href="/briefs/" class="hover:text-cyan-glow">All briefs</a>
+        <a href="/privacy-policy" class="hover:text-cyan-glow">Privacy Policy</a>
+        <a href="/terms" class="hover:text-cyan-glow">Terms</a>
+      </div>
+    </div>
+  </footer>
+</div>
+</body>
+</html>
