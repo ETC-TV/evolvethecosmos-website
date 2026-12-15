@@ -1,0 +1,35 @@
+# Title: UAP Research Desk — daily public stats snapshot
+# Runs every day at 11:20 UTC (6:20 AM ET in winter), before the 6:47 AM ET morning report.
+# Also runs when metrics/run.txt is pushed on any branch (Claude's cloud sessions can push but cannot start workflows).
+# The snapshot goes into the notes of the draft release "metrics-daily", where the cloud report reads it.
+name: UAP metrics
+on:
+  schedule:
+    - cron: "20 11 * * *"
+  push:
+    paths:
+      - "metrics/run.txt"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read public stats
+        env:
+          KIT_API_KEY: ${{ secrets.KIT_API_KEY }}
+        run: node metrics/fetch.js
+      - name: Save the snapshot on the release notes
+        run: |
+          T=metrics-daily
+          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" --draft --title "UAP daily metrics" --notes "Draft." --target "$GITHUB_SHA"
+          { echo '```json'; cat metrics/out/latest.json; echo '```'; } > notes.md
+          gh release edit "$T" --notes-file notes.md
