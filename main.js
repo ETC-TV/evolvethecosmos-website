@@ -34,8 +34,14 @@
   // Email signup (ConvertKit / Kit)
   const form = document.getElementById('signup-form');
   const statusBox = document.getElementById('signup-status');
-  function showStatus(msg, ok) {
+  function showStatus(msg, ok, linkHref, linkText) {
     statusBox.textContent = msg;
+    if (linkHref) {
+      statusBox.appendChild(document.createTextNode(' '));
+      const a = document.createElement('a');
+      a.href = linkHref; a.textContent = linkText; a.className = 'underline font-semibold'; a.download = '';
+      statusBox.appendChild(a);
+    }
     statusBox.className = 'mt-5 rounded px-4 py-3 text-base ' +
       (ok ? 'bg-emerald-400/10 text-emerald-300 border border-emerald-400/30'
           : 'bg-rose-400/10 text-rose-300 border border-rose-400/30');
@@ -49,7 +55,7 @@
     try {
       const body = new FormData(); body.append('email_address', email);
       await fetch(`https://app.kit.com/forms/${KIT_FORM_ID}/subscriptions`, { method: 'POST', body, mode: 'no-cors', headers: { Accept: 'application/json' } });
-      showStatus('You are in. Check your inbox to confirm your email.', true);
+      showStatus('You are in. Check your inbox to confirm your email.', true, '/guides/UAP-Research-Desk-10-Best-Documented-Cases.pdf', 'Download your free PDF guide now.');
       form.reset();
     } catch (err) {
       showStatus('Something went wrong. Please try again in a moment.', false);
