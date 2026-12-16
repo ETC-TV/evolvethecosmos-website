@@ -6,6 +6,12 @@ week's Instagram carousels and Threads posts from one public URL.
 
 Usage:
   python3 tools/build_social_pack.py NNN <drafts-dir> <monday-of-posting-week YYYY-MM-DD>
+  python3 tools/build_social_pack.py NNN <drafts-dir> <date-of-first-short YYYY-MM-DD> --daily
+
+--daily (nightly cadence since 2026-12-16: one Short every night at 7 PM ET). Story items follow the Shorts
+in file order: story thread k goes out on Short k's night at 19:15 ET, story carousel k the next day at
+12:00 ET. The roundup ("week-in-*" carousel, "The week in ..." thread) goes out the first day at 09:00 ET.
+Write the drafts in the same order as the week's Shorts.
 
 <drafts-dir> holds instagram-carousels.md, x-threads.md and carousels/<name>/<name>-NN.png
 (the layout the weekly social step already writes to /mnt/project-files/uap-briefs/social/issue-NNN/).
@@ -47,6 +53,21 @@ def parse_threads(text):
     return out
 
 
+def is_roundup(name):
+    return name.startswith("week-in") or name.lower().startswith("the week in")
+
+
+def daily_slots(names, story_offset, story_time):
+    out, k = [], 0
+    for n in names:
+        if is_roundup(n):
+            out.append((0, "09:00"))
+        else:
+            out.append((k + story_offset, story_time))
+            k += 1
+    return out
+
+
 def slot(monday, offset_time):
     off, hhmm = offset_time
     return f"{(monday + dt.timedelta(days=off)).isoformat()} {hhmm} America/New_York"
@@ -54,6 +75,7 @@ def slot(monday, offset_time):
 
 def main():
     issue, drafts, monday = sys.argv[1], Path(sys.argv[2]), dt.date.fromisoformat(sys.argv[3])
+    daily = "--daily" in sys.argv[4:]
     out_dir = ROOT / "social" / issue
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -61,6 +83,9 @@ def main():
     threads = parse_threads((drafts / "x-threads.md").read_text())
     if not carousels or not threads:
         sys.exit("No carousels or threads parsed; check the drafts format.")
+
+    c_slots = daily_slots([c["name"] for c in carousels], 1, "12:00") if daily else [CAROUSEL_SLOTS[i % len(CAROUSEL_SLOTS)] for i in range(len(carousels))]
+    t_slots = daily_slots([t["title"] for t in threads], 0, "19:15") if daily else [THREAD_SLOTS[i % len(THREAD_SLOTS)] for i in range(len(threads))]
 
     items = []
     for i, c in enumerate(carousels):
@@ -72,13 +97,13 @@ def main():
             urls.append(f"{SITE}/social/{issue}/{dst.name}")
         items.append({
             "platform": "instagram", "type": "carousel", "id": c["name"],
-            "suggested_time": slot(monday, CAROUSEL_SLOTS[i % len(CAROUSEL_SLOTS)]),
+            "suggested_time": slot(monday, c_slots[i]),
             "caption": c["caption"], "images": urls,
         })
     for i, t in enumerate(threads):
         items.append({
             "platform": "threads", "type": "thread", "id": f"thread-{i + 1}", "title": t["title"],
-            "suggested_time": slot(monday, THREAD_SLOTS[i % len(THREAD_SLOTS)]),
+            "suggested_time": slot(monday, t_slots[i]),
             "posts": t["posts"],
         })
 
