@@ -28,12 +28,23 @@ const DATA_DIR=(new URLSearchParams(location.search).get('data')||'issues/001/da
 let ART=null;
 const ART_READY=(()=>{const cands=V.bg===false?[]:V.bg?[DATA_DIR+'/'+V.bg]:['png','jpg','jpeg','webp'].map(e=>DATA_DIR+'/art/'+(V.name||'')+'.'+e);
  const tryOne=i=>i>=cands.length?Promise.resolve(null):new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=cands[i];}).then(im=>im||tryOne(i+1));
- return tryOne(0).then(im=>{ART=im;if(im){makeBlur();}if(im)console.log('ART',im.src,im.naturalWidth+'x'+im.naturalHeight);});})();
+ return tryOne(0).then(im=>{ART=im;if(im){makeBlur();}if(im)console.log('ART',im.src,im.naturalWidth+'x'+im.naturalHeight);return im?loadClip():null;});})();
+// optional motion clip: make.js turns issues/NNN/art/<name>.mp4 into art/<name>_frames/f0001.jpg... + frames.json ({n,fps})
+let CLIP=null,clipSoft=null;
+function loadClip(){const dir=DATA_DIR+'/art/'+(V.name||'')+'_frames';
+ return fetch(dir+'/frames.json').then(r=>r.ok?r.json():null).then(m=>{if(!m||!m.n)return;
+  return Promise.all(Array.from({length:m.n},(_,i)=>new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=dir+'/f'+String(i+1).padStart(4,'0')+'.jpg';}))).then(fr=>{
+   if(fr.some(f=>!f))return;CLIP={fr,fps:m.fps};clipSoft=document.createElement('canvas');clipSoft.width=72;clipSoft.height=128;console.log('CLIP',m.n,'frames');});}).catch(()=>{});}
+// ping-pong loop of the clip so a 5 s generation covers the whole video
+function clipFrame(t){const n=CLIP.fr.length,per=2*(n-1);const p=Math.floor(t*CLIP.fps)%per;return CLIP.fr[p<n?p:per-p];}
 function drawArt(t,cta,cover){const iw=ART.naturalWidth,ih=ART.naturalHeight;const z=1.02+0.06*Math.min(1,t/(V.dur+1.5));const s=Math.max(W/iw,H/ih)*z;const dw=iw*s,dh=ih*s;
  const x=(W-dw)/2,y=(H-dh)/2-(z-1.02)*120;
  // sharp art for the hook and the cover; afterwards it fades to a blurred, darker plate so scene text stays readable
  const hookEnd=V.scenes&&V.scenes[0]?V.scenes[0].e:3;const k=cover?0:cta?1:Math.max(0,Math.min(1,(t-hookEnd+0.5)/0.8));
- ctx.drawImage(ART,x,y,dw,dh);if(k>0){ctx.globalAlpha=k;ctx.drawImage(artBlur,x,y,dw,dh);ctx.globalAlpha=1;}
+ if(CLIP&&!cover){const f=clipFrame(t);const fw=f.naturalWidth,fh=f.naturalHeight;const fs_=Math.max(W/fw,H/fh)*1.02;const fdw=fw*fs_,fdh=fh*fs_,fx=(W-fdw)/2,fy=(H-fdh)/2;
+  ctx.drawImage(f,fx,fy,fdw,fdh);
+  if(k>0){const sc=clipSoft.getContext('2d');sc.drawImage(f,0,0,72,128);ctx.globalAlpha=k;ctx.imageSmoothingQuality='high';ctx.drawImage(clipSoft,fx,fy,fdw,fdh);ctx.globalAlpha=1;}
+ }else{ctx.drawImage(ART,x,y,dw,dh);if(k>0){ctx.globalAlpha=k;ctx.drawImage(artBlur,x,y,dw,dh);ctx.globalAlpha=1;}}
  ctx.fillStyle=`rgba(3,3,8,${cta?0.8:cover?0.3:0.42+0.3*k})`;ctx.fillRect(0,0,W,H);
  let g=ctx.createLinearGradient(0,0,0,420);g.addColorStop(0,'rgba(3,3,8,0.9)');g.addColorStop(1,'rgba(3,3,8,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,420);
  g=ctx.createLinearGradient(0,H*(cover?0.5:0.62),0,H);g.addColorStop(0,'rgba(3,3,8,0)');g.addColorStop(1,'rgba(3,3,8,0.94)');ctx.fillStyle=g;ctx.fillRect(0,H*0.5,W,H*0.5);

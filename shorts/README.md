@@ -23,3 +23,10 @@ The art shows sharp on the cover and during the hook scene, then fades to a blur
 An "AI ILLUSTRATION" label is drawn under the header whenever art is used. With no image the original star-field background is used.
 Images come from Papi's ChatGPT runs, saved on the Mac in `~/Movies/UAP Research Desk/AI Images/` as `YYYY-MM-DD_slug_9x16.png`;
 convert to JPEG (about 90 quality) before committing to keep the repo small.
+
+## Motion clips (Runway)
+Besides the still, a video can have a 5 s motion clip: put `issues/NNN/art/<video name>.mp4` next to the still (same name). `make.js` turns it into
+`art/<name>_frames/` (24 fps JPEGs + `frames.json`) and the engine plays it as a ping-pong loop: sharp during the hook scene, then a soft,
+darkened version under the scene text and CTA. The cover still uses the still image. No clip = still image only; no still = star field.
+The week's finished stills and clips live in `shorts/art-library/<slug>.jpg|.mp4` (Runway Gen-4 Turbo, 720x1280); copy the ones
+you need to `issues/NNN/art/<video name>.jpg|.mp4`. Delete `*_frames/` before committing (they are regenerated in the render).
