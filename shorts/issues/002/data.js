@@ -1,4 +1,4 @@
-// Title: UAP Research Desk — Issue 002 shorts: scene, caption and cover data
+// Title: UAP Research Desk — Issue 002 shorts: scene, caption and cover data (v1 renamed to bangladesh-shootdown)
 const ISSUE = '002';
 const CTA_TOKENS = 5; // "evolve the cosmos dot com." -> one caption token
 const VIDEOS = {
