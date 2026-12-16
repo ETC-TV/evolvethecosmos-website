@@ -15,3 +15,11 @@ Nothing is posted until Papi approves and `posts.json` lands on `main`.
 
 Secrets: `ELEVENLABS_API_KEY`, `UPLOAD_POST_API_KEY`. Push a change to `shorts/check.txt` to run **check** (keys + connected accounts; result on release `shorts-check`).
 Local tools: `voice.js`, `apply-voice.js`, `make.js`, `mux.sh`, `post.js`, `engine.html`.
+
+## Illustrated backgrounds (optional, since 2026-12-16)
+Put a text-free illustration at `issues/NNN/art/<video name>.png` (or `.jpg`/`.webp`), e.g. `issues/003/art/UAP-003-black-triangle.jpg`,
+or set `bg: 'art/file.jpg'` on a video in `data.js` (`bg: false` turns it off). Any vertical size works; the engine crops it to 1080x1920.
+The art shows sharp on the cover and during the hook scene, then fades to a blurred, darker plate under the scene text and CTA.
+An "AI ILLUSTRATION" label is drawn under the header whenever art is used. With no image the original star-field background is used.
+Images come from Papi's ChatGPT runs, saved on the Mac in `~/Movies/UAP Research Desk/AI Images/` as `YYYY-MM-DD_slug_9x16.png`;
+convert to JPEG (about 90 quality) before committing to keep the repo small.

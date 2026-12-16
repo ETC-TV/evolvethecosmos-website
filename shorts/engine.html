@@ -22,6 +22,27 @@ if(V.newStarts){const o=V.starts,n=V.newStarts,od=V.dur,nd=V.newDur;
  for(const sc of V.scenes){sc.s=map(sc.s);sc.e=map(sc.e);for(const el of sc.els){el.t=map(el.t);if(el.lineT)el.lineT=el.lineT.map(map);}}
  V.ctaAt=map(V.ctaAt);V.starts=n;V.dur=nd;}
 const MODE=new URLSearchParams(location.search).get('mode')||'video';
+// optional illustrated background: V.bg (path relative to the issue folder) or issues/NNN/art/<name>.(png|jpg);
+// if no image loads, the original star-field background is used unchanged
+const DATA_DIR=(new URLSearchParams(location.search).get('data')||'issues/001/data.js').replace(/\/[^\/]*$/,'');
+let ART=null;
+const ART_READY=(()=>{const cands=V.bg===false?[]:V.bg?[DATA_DIR+'/'+V.bg]:['png','jpg','jpeg','webp'].map(e=>DATA_DIR+'/art/'+(V.name||'')+'.'+e);
+ const tryOne=i=>i>=cands.length?Promise.resolve(null):new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=cands[i];}).then(im=>im||tryOne(i+1));
+ return tryOne(0).then(im=>{ART=im;if(im){makeBlur();}if(im)console.log('ART',im.src,im.naturalWidth+'x'+im.naturalHeight);});})();
+function drawArt(t,cta,cover){const iw=ART.naturalWidth,ih=ART.naturalHeight;const z=1.02+0.06*Math.min(1,t/(V.dur+1.5));const s=Math.max(W/iw,H/ih)*z;const dw=iw*s,dh=ih*s;
+ const x=(W-dw)/2,y=(H-dh)/2-(z-1.02)*120;
+ // sharp art for the hook and the cover; afterwards it fades to a blurred, darker plate so scene text stays readable
+ const hookEnd=V.scenes&&V.scenes[0]?V.scenes[0].e:3;const k=cover?0:cta?1:Math.max(0,Math.min(1,(t-hookEnd+0.5)/0.8));
+ ctx.drawImage(ART,x,y,dw,dh);if(k>0){ctx.globalAlpha=k;ctx.drawImage(artBlur,x,y,dw,dh);ctx.globalAlpha=1;}
+ ctx.fillStyle=`rgba(3,3,8,${cta?0.8:cover?0.3:0.42+0.3*k})`;ctx.fillRect(0,0,W,H);
+ let g=ctx.createLinearGradient(0,0,0,420);g.addColorStop(0,'rgba(3,3,8,0.9)');g.addColorStop(1,'rgba(3,3,8,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,420);
+ g=ctx.createLinearGradient(0,H*(cover?0.5:0.62),0,H);g.addColorStop(0,'rgba(3,3,8,0)');g.addColorStop(1,'rgba(3,3,8,0.94)');ctx.fillStyle=g;ctx.fillRect(0,H*0.5,W,H*0.5);
+ ctx.drawImage(gridc,0,0);}
+let artBlur=null;function makeBlur(){artBlur=document.createElement('canvas');artBlur.width=ART.naturalWidth;artBlur.height=ART.naturalHeight;const b=artBlur.getContext('2d');b.filter='blur('+Math.round(ART.naturalWidth/90)+'px)';b.drawImage(ART,0,0);}
+// grid + vignette only, laid over an illustration
+const gridc=document.createElement('canvas');gridc.width=W;gridc.height=H;{const b=gridc.getContext('2d');
+ b.strokeStyle='rgba(0,245,255,0.035)';b.lineWidth=1.5;for(let x=0;x<=W;x+=72){b.beginPath();b.moveTo(x,0);b.lineTo(x,H);b.stroke();}for(let y=0;y<=H;y+=72){b.beginPath();b.moveTo(0,y);b.lineTo(W,y);b.stroke();}
+ const v=b.createRadialGradient(W/2,H/2,600,W/2,H/2,1250);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,0.6)');b.fillStyle=v;b.fillRect(0,0,W,H);}
 // seeded stars
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const stars=Array.from({length:260},()=>({x:rnd()*W,y:rnd()*H,r:rnd()*1.8+0.4,p:rnd()*6.28,s:rnd()*1.5+0.4}));
@@ -78,14 +99,16 @@ function drawCTA(t,t0){const a=ease((t-t0)/0.4);ctx.globalAlpha=a;let y=560;
 window.renderCover=function(c){window.renderAt(0.001,true);ctx.globalAlpha=1;
  const els=[{t:-9,type:'kicker',text:c.kicker},{t:-9,type:'title',text:c.title},{t:-9,type:'stamp',text:c.stamp,color:c.color,small:true}];
  let tot=0;const hs=els.map(e=>{ctx.save();ctx.globalAlpha=0;const h=drawEl(e,-9999,99);ctx.restore();return h;});tot=hs.reduce((a,b)=>a+b,0);
- let y=900-tot/2;els.forEach(e=>{y+=drawEl(e,y,99);});
+ let y=(ART?1180:900)-tot/2;els.forEach(e=>{y+=drawEl(e,y,99);});
  ctx.font='900 46px Orb';ctx.fillStyle=C;ctx.textAlign='center';ctx.shadowColor=C;ctx.shadowBlur=18;ctx.fillText('evolvethecosmos.com',W/2,1560);ctx.shadowBlur=0;ctx.font='500 40px Raj';ctx.fillStyle=DIM;ctx.fillText('Sourced. Rated. Analysis, not hype.',W/2,1620);ctx.textAlign='left';};
 window.renderAt=function(t,bare){
- ctx.globalAlpha=1;ctx.drawImage(bgc,0,0);
- for(const s of stars){const o=0.25+0.6*Math.abs(Math.sin(s.p+t*s.s));ctx.fillStyle=`rgba(232,232,240,${o})`;ctx.beginPath();ctx.arc(s.x,(s.y-t*6*s.s+H)%H,s.r,0,6.3);ctx.fill();}
+ ctx.globalAlpha=1;
+ if(ART){drawArt(t,!bare&&t>=V.ctaAt,bare);}else{ctx.drawImage(bgc,0,0);
+ for(const s of stars){const o=0.25+0.6*Math.abs(Math.sin(s.p+t*s.s));ctx.fillStyle=`rgba(232,232,240,${o})`;ctx.beginPath();ctx.arc(s.x,(s.y-t*6*s.s+H)%H,s.r,0,6.3);ctx.fill();}}
  // header
  ctx.font='700 30px Orb';ctx.fillStyle=C;ctx.textAlign='left';spaced('UAP RESEARCH DESK',90,190,6,'left');ctx.fillStyle=DIM;ctx.font='500 28px Orb';ctx.textAlign='right';ctx.fillText('ISSUE '+(typeof ISSUE!=='undefined'?ISSUE:'001'),W-90,190);ctx.fillStyle='rgba(0,245,255,0.25)';ctx.fillRect(90,220,W-180,2);
  ctx.fillStyle='rgba(0,245,255,0.15)';ctx.fillRect(90,240,W-180,6);ctx.fillStyle=C;ctx.fillRect(90,240,(W-180)*Math.min(1,t/(V.dur+1.5)),6);
+ if(ART){ctx.font='700 22px Orb';ctx.fillStyle='rgba(232,232,240,0.6)';ctx.textAlign='right';spaced('AI ILLUSTRATION',W-90,290,3,'right');ctx.textAlign='left';}
  // scenes
  if(bare){}else if(t<V.ctaAt){for(const sc of V.scenes){if(t<sc.s||t>=sc.e)continue;const fo=Math.min(1,(sc.e-t)/0.25);ctx.globalAlpha=fo;
    // measure total height first by dry layout to center vertically in 420..1300
@@ -100,5 +123,5 @@ window.renderAt=function(t,bare){
    lines.forEach((ln,li)=>{const tot=ln.reduce((s,i)=>s+ws[i]+sp,-sp);let x=W/2-tot/2;const y=1480+li*80;ctx.fillStyle='rgba(3,3,8,0.75)';rrect(x-24,y-62,tot+48,82,12);ctx.fill();
     ln.forEach(i=>{const active=t>=ch[i].t;ctx.fillStyle=active?(i===ch.findLastIndex(k=>t>=k.t)?C:INK):'rgba(232,232,240,0.45)';ctx.fillText(parts[i],x,y);x+=ws[i]+sp;});});}}
 };
-Promise.all(['500 10px Orb','700 10px Orb','900 10px Orb','500 10px Raj','600 10px Raj','700 10px Raj'].map(f=>document.fonts.load(f))).then(()=>document.fonts.ready).then(()=>{window.READY=true;});
+Promise.all(['500 10px Orb','700 10px Orb','900 10px Orb','500 10px Raj','600 10px Raj','700 10px Raj'].map(f=>document.fonts.load(f))).then(()=>document.fonts.ready).then(()=>ART_READY).then(()=>{window.READY=true;});
 </script></body></html>

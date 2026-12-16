@@ -5,7 +5,7 @@ const http=require('http'),fs=require('fs'),path=require('path'),{spawn}=require
 const root=__dirname;const issueDir=process.argv[2];if(!issueDir){console.error('usage: node make.js issues/NNN');process.exit(1);}
 const arg=k=>{const i=process.argv.indexOf(k);return i>0?process.argv[i+1]:null;};
 const out=path.join(root,issueDir,'out');fs.mkdirSync(out,{recursive:true});
-const types={'.html':'text/html','.js':'text/javascript','.ttf':'font/ttf'};
+const types={'.html':'text/html','.js':'text/javascript','.ttf':'font/ttf','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp'};
 const srv=http.createServer((q,r)=>{const f=path.join(root,decodeURIComponent(q.url.split('?')[0]));if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404);return r.end();}r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
 srv.listen(0,async()=>{const port=srv.address().port;const base=`http://127.0.0.1:${port}/engine.html?data=${issueDir}/data.js`;
  const b=await chromium.launch();
