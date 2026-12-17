@@ -4,5 +4,6 @@ Allow: /
 Disallow: /shorts/
 Disallow: /tools/
 Disallow: /src/
+Disallow: /social/
 
 Sitemap: https://evolvethecosmos.com/sitemap.xml

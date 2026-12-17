@@ -5,12 +5,17 @@ const http=require('http'),fs=require('fs'),path=require('path'),{spawn}=require
 const root=__dirname;const issueDir=process.argv[2];if(!issueDir){console.error('usage: node make.js issues/NNN');process.exit(1);}
 const arg=k=>{const i=process.argv.indexOf(k);return i>0?process.argv[i+1]:null;};
 const out=path.join(root,issueDir,'out');fs.mkdirSync(out,{recursive:true});
-const types={'.html':'text/html','.js':'text/javascript','.ttf':'font/ttf'};
+const types={'.html':'text/html','.js':'text/javascript','.ttf':'font/ttf','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.json':'application/json','.mp4':'video/mp4'};
 const srv=http.createServer((q,r)=>{const f=path.join(root,decodeURIComponent(q.url.split('?')[0]));if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404);return r.end();}r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
 srv.listen(0,async()=>{const port=srv.address().port;const base=`http://127.0.0.1:${port}/engine.html?data=${issueDir}/data.js`;
  const b=await chromium.launch();
  const open=async v=>{const p=await b.newPage({viewport:{width:1080,height:1920}});p.on('console',m=>console.log(v,'console:',m.text()));await p.goto(`${base}&v=${v}`);await p.waitForFunction('window.READY');return p;};
  const p0=await open('v1');const meta=await p0.evaluate(()=>({keys:Object.keys(VIDEOS),names:Object.fromEntries(Object.entries(VIDEOS).map(([k,v])=>[k,v.name||k])),covers:typeof COVERS!=='undefined'?COVERS:null}));await p0.close();
+ // motion clips: art/<name>.mp4 -> art/<name>_frames/f0001.jpg... + frames.json (the engine ping-pongs them)
+ for(const name of Object.values(meta.names)){const mp4=path.join(root,issueDir,'art',name+'.mp4'),fd=path.join(root,issueDir,'art',name+'_frames');
+  if(fs.existsSync(mp4)&&!fs.existsSync(path.join(fd,'frames.json'))){fs.mkdirSync(fd,{recursive:true});
+   await new Promise((res,rej)=>spawn('ffmpeg',['-y','-loglevel','error','-i',mp4,'-vf','fps=24,scale=720:-2','-q:v','4',path.join(fd,'f%04d.jpg')]).on('close',c=>c?rej(new Error('ffmpeg clip')):res()));
+   const n=fs.readdirSync(fd).filter(f=>/^f\d+\.jpg$/.test(f)).length;fs.writeFileSync(path.join(fd,'frames.json'),JSON.stringify({n,fps:24}));console.log('clip frames',name,n);}}
  const keys=arg('--only')?[arg('--only')]:meta.keys;const stills=arg('--stills');
  await Promise.all(keys.map(async v=>{const p=await open(v);const name=meta.names[v];
   if(stills){for(const t of stills.split(',').map(Number)){const d=await p.evaluate(t=>{renderAt(t);return document.getElementById('c').toDataURL('image/jpeg',0.85);},t);fs.writeFileSync(path.join(out,`${name}_still_${t}.jpg`),Buffer.from(d.slice(23),'base64'));}return;}

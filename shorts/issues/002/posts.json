@@ -1,0 +1,27 @@
+{
+ "profile": "uap",
+ "platforms": [
+  "instagram"
+ ],
+ "note": "YouTube and TikTok were already scheduled by hand on Dec 16; this adds only Instagram Reels.",
+ "posts": [
+  {
+   "video": "UAP-002-bangladesh-shootdown",
+   "at": "2026-12-17T19:00:00-05:00",
+   "title": "Bangladesh Shot Down a \"UFO\". Here's What We Actually Know.",
+   "caption": "Bangladesh's air force shot down an unidentified object at 22,000 ft. The same day, blasts killed a boy in Faridpur. Unnamed sources say balloon; officials still have no explanation. Sources: evolvethecosmos.com #UAP #UFO #Bangladesh #news"
+  },
+  {
+   "video": "UAP-002-grusch-source-pulled",
+   "at": "2026-12-18T19:00:00-05:00",
+   "title": "The Grusch UFO Story Just Lost a Source",
+   "caption": "The Debrief removed a source from its 2023 David Grusch article after it couldn't back up his credentials. Here's what changed and what didn't. evolvethecosmos.com #UAP #Grusch #UFO #disclosure"
+  },
+  {
+   "video": "UAP-002-wright-patt-radios",
+   "at": "2026-12-19T19:00:00-05:00",
+   "title": "FBI Files: Radios Failed Near Drones Over Wright-Patterson",
+   "caption": "New FBI files on the 2024 Wright-Patterson drone incursions: radios that failed, a diamond formation, and no operator identified. evolvethecosmos.com #UAP #drones #WrightPatterson #FBI"
+  }
+ ]
+}
