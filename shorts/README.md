@@ -30,3 +30,11 @@ Besides the still, a video can have a 5 s motion clip: put `issues/NNN/art/<vide
 darkened version under the scene text and CTA. The cover still uses the still image. No clip = still image only; no still = star field.
 The week's finished stills and clips live in `shorts/art-library/<slug>.jpg|.mp4` (Runway Gen-4 Turbo, 720x1280); copy the ones
 you need to `issues/NNN/art/<video name>.jpg|.mp4`. Delete `*_frames/` before committing (they are regenerated in the render).
+
+## Friday Night Files (weekly animated story, issues 9NN)
+One 60–90 s animated reconstruction of a real case, posted Fridays 8 PM ET. Issue numbers 901, 902, … keep it apart from the briefs.
+1. Push `issues/9NN/scripts.json` (one script, key `v1`) on a working branch: the **voice** stage voices it as Manu.
+2. Make 8 stills + 7 Gen-4 Turbo 5 s clips in the Runway web agent; save them as `issues/9NN/art/s1.mp4 … s7.mp4` and `s8.jpg`.
+3. Write `issues/9NN/story.json` (scene start times from `voice/v1.json`; see `story.js` header) and run `node story.js issues/9NN`
+   locally (needs ffmpeg). It writes `final/<name>.mp4`, which is committed (the post stage uses it instead of a release asset).
+4. After Papi approves, push `issues/9NN/posts.json` to main to schedule it.
