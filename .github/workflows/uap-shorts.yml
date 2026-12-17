@@ -112,7 +112,8 @@ jobs:
           T="shorts-$ISSUE"; D="shorts/issues/$ISSUE"
           if gh release view "$T" --json body -q .body | grep -q 'SCHEDULED'; then echo "issue $ISSUE is already scheduled; not posting twice" | tee stage.log; exit 0; fi
           mkdir -p "$D/final"
-          gh release download "$T" --pattern '*.mp4' --dir "$D/final" --clobber
+          # Friday Night Files (9NN) commit their finished video in final/ (made by story.js); others come from the release.
+          ls "$D"/final/*.mp4 >/dev/null 2>&1 || gh release download "$T" --pattern '*.mp4' --dir "$D/final" --clobber
           set +e; node shorts/post.js "issues/$ISSUE" 2>&1 | tee stage.log; rc=${PIPESTATUS[0]}; set -e
           # Mark as scheduled as soon as anything went out, so a re-run can never post the same video twice.
           if grep -q '^OK ' stage.log; then { echo "SCHEDULED at $(date -u +%FT%TZ)"; cat stage.log; } > s2 && mv s2 stage.log; fi
