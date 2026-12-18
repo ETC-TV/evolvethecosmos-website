@@ -2,7 +2,7 @@
  "name": "FNF-001-socorro-1964",
  "caseLabel": "CASE 001",
  "kicker": "SOCORRO, NEW MEXICO\\NAPRIL 24, 1964",
- "captionsUntil": 145,
+ "captionsUntil": 140,
  "endCard": {"at": 60.32, "title": "FRIDAY NIGHT FILES", "sub": "A real case, every Friday", "url": "evolvethecosmos.com"},
  "scenes": [
   {"clip": "art/s1.mp4", "start": 0},

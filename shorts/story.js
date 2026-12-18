@@ -20,28 +20,53 @@ const ff = (args) => execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 
 const probe = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString());
 const total = V.dur + 1.2;
 
-// 1) Each scene as its own 1080x1920 30 fps segment of the exact length.
-const segs = [];
+// 1) Each scene as its own 1080x1920 30 fps segment, T s longer than its slot so scenes can cross-fade.
+// A clip scene is cut into several shots (one about every 3.2 s), each with its own framing and camera move
+// (slow push-in, punched-in pan, pull-back), so the same Runway clip reads as several camera angles.
+const T = S.transition ?? 0.45;
+const XF = S.transitions || ['fade', 'smoothleft', 'fadeblack', 'circleopen', 'smoothup', 'dissolve', 'fade', 'fadeblack'];
+const grade = 'eq=contrast=1.05:saturation=1.05,vignette=PI/5';
+const moves = [
+  (N) => `zoompan=z='1.0+0.10*on/${N}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`,
+  (N) => `zoompan=z='1.32':x='(iw-iw/zoom)*(0.15+0.7*on/${N})':y='(ih-ih/zoom)*0.45'`,
+  (N) => `zoompan=z='1.24-0.12*on/${N}':x='(iw-iw/zoom)*0.7':y='(ih-ih/zoom)*0.35'`,
+];
+const segs = [], lens = [];
 S.scenes.forEach((sc, i) => {
   const end = i + 1 < S.scenes.length ? S.scenes[i + 1].start : S.endCard.at;
-  const len = +(end - sc.start).toFixed(3), f = path.join(tmp, `seg${i}.mp4`);
-  const grade = 'eq=contrast=1.05:saturation=1.05,vignette=PI/5';
+  const len = +(end - sc.start).toFixed(3), segLen = len + T, f = path.join(tmp, `seg${i}.mp4`);
   if (sc.clip) {
     const src = path.join(dir, sc.clip), d = probe(src), k = Math.max(len / d, 0.8);
-    ff(['-i', src, '-vf', `setpts=${k.toFixed(4)}*PTS,framerate=fps=${FPS},scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},${grade},tpad=stop_mode=clone:stop_duration=5,fps=${FPS}`,
-      '-t', String(len), '-an', '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', f]);
+    const n = sc.shots ?? Math.max(1, Math.round(len / 3.2)), parts = [], labels = [];
+    for (let j = 0; j < n; j++) {
+      const a = (j * len) / n, b = j === n - 1 ? segLen : ((j + 1) * len) / n, N = Math.round((b - a) * FPS);
+      parts.push(`[c${j}]trim=start=${a.toFixed(3)}:end=${b.toFixed(3)},setpts=PTS-STARTPTS,${moves[(i + j) % 3](N)}:d=1:s=${W}x${H}:fps=${FPS}[z${j}]`);
+      labels.push(`[z${j}]`);
+    }
+    const fc = `[0:v]setpts=${k.toFixed(4)}*PTS,framerate=fps=${FPS},scale=${W * 4 / 3}:${H * 4 / 3}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W * 4 / 3}:${H * 4 / 3},tpad=stop_mode=clone:stop_duration=5,split=${n}${labels.map((_, j) => `[c${j}]`).join('')};` +
+      parts.join(';') + `;${labels.join('')}concat=n=${n}:v=1:a=0,${grade},setsar=1[v]`;
+    ff(['-i', src, '-filter_complex', fc, '-map', '[v]', '-t', String(segLen), '-an', '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', f]);
   } else {
-    const n = Math.round(len * FPS);
-    ff(['-loop', '1', '-i', path.join(dir, sc.still), '-vf', `scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},zoompan=z='1+0.08*on/${n}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${n}:s=${W}x${H}:fps=${FPS},${grade}`,
+    const n = Math.round(segLen * FPS);
+    ff(['-loop', '1', '-i', path.join(dir, sc.still), '-vf', `scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},zoompan=z='1+0.08*on/${n}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${n}:s=${W}x${H}:fps=${FPS},${grade},setsar=1`,
       '-frames:v', String(n), '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', f]);
   }
-  segs.push(f);
+  segs.push(f); lens.push(len);
 });
 // End card: dark plate (text comes from the subtitle layer).
 const endLen = +(total - S.endCard.at).toFixed(3), endF = path.join(tmp, 'end.mp4');
-ff(['-f', 'lavfi', '-i', `color=c=0x05060d:s=${W}x${H}:r=${FPS}`, '-vf', 'vignette=PI/4', '-t', String(endLen), '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', endF]);
+ff(['-f', 'lavfi', '-i', `color=c=0x05060d:s=${W}x${H}:r=${FPS}`, '-vf', 'vignette=PI/4,setsar=1', '-t', String(endLen), '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', endF]);
 segs.push(endF);
-fs.writeFileSync(path.join(tmp, 'list.txt'), segs.map((s) => `file '${s}'`).join('\n'));
+// Chain the scenes with cross transitions; each one starts at the next scene's start time.
+const starts = [...S.scenes.map((x) => x.start), S.endCard.at];
+let chain = '[0:v]', fcx = '';
+for (let i = 1; i < segs.length; i++) {
+  const out = i === segs.length - 1 ? '[v]' : `[x${i}]`;
+  fcx += `${chain}[${i}:v]xfade=transition=${i === segs.length - 1 ? 'fadeblack' : XF[(i - 1) % XF.length]}:duration=${T}:offset=${(starts[i] - T / 2).toFixed(3)}${out};`;
+  chain = out;
+}
+const videoF = path.join(tmp, 'video.mp4');
+ff([...segs.flatMap((s) => ['-i', s]), '-filter_complex', fcx.slice(0, -1), '-map', '[v]', '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', videoF]);
 
 // 2) Subtitle layer (ASS): header, kicker, AI label, word-synced captions, stamp, end card.
 const t = (x) => { const h = Math.floor(x / 3600), m = Math.floor(x / 60) % 60, s = (x % 60).toFixed(2).padStart(5, '0'); return `${h}:${String(m).padStart(2, '0')}:${s}`; };
@@ -91,7 +116,7 @@ fs.writeFileSync(assFile, ass.replace(/EndT,,0,0,0,,\{/, `EndT,,0,0,0,,{\\pos(${
 
 // 3) Low ambient drone under the voice, then mix and burn subtitles.
 const fonts = path.join(__dirname, 'fonts'), name = S.name, final = path.join(out, `${name}.mp4`);
-ff(['-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'list.txt'),
+ff(['-i', videoF,
   '-i', path.join(dir, 'voice/v1.mp3'),
   '-f', 'lavfi', '-t', String(total), '-i', 'anoisesrc=color=brown:amplitude=0.5:r=48000',
   '-f', 'lavfi', '-t', String(total), '-i', 'sine=frequency=55:sample_rate=48000',

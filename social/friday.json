@@ -1,0 +1,17 @@
+{
+ "series": "Friday Night Files",
+ "episode": "001",
+ "issue": "901",
+ "rules": "Facebook Page only (TikTok, YouTube and Instagram already get this video from Upload-Post). Post the video as a Facebook Reel with the caption exactly as written. Each id is posted once only.",
+ "items": [
+  {
+   "platform": "facebook",
+   "type": "reel",
+   "id": "fnf-001-socorro-1964",
+   "suggested_time": "2026-12-18 20:00 America/New_York",
+   "video": "https://evolvethecosmos.com/shorts/issues/901/final/FNF-001-socorro-1964.mp4",
+   "cover": "https://evolvethecosmos.com/shorts/issues/901/out/FNF-001-socorro-1964-cover.jpg",
+   "caption": "April 24, 1964: Officer Lonnie Zamora saw an egg-shaped object land outside Socorro, New Mexico. Project Blue Book's verdict: unidentified. An animated reconstruction (AI) of a real case. Friday Night Files, every Friday. #UAP #UFO #ProjectBlueBook #Socorro\nFree PDF guide, The 10 Best-Documented UAP Cases: evolvethecosmos.com"
+  }
+ ]
+}
