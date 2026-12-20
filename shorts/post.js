@@ -42,6 +42,7 @@ const auth = { Authorization: `Apikey ${KEY}` };
     f.append('media_type', 'REELS');
     f.append('share_to_feed', 'true');
     f.append('scheduled_date', new Date(p.at).toISOString());
+    if (cfg.aigc) f.append('is_aigc', 'true');    // AI-generated content label (TikTok), set "aigc": true in posts.json
     f.append('async_upload', 'true');
     const r = await fetch(`${API}/upload`, { method: 'POST', headers: auth, body: f });
     const t = await r.text();
