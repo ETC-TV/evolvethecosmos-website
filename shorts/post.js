@@ -21,6 +21,17 @@ const auth = { Authorization: `Apikey ${KEY}` };
       for (const p of j.profiles || []) console.log('profile', p.username, 'connected:', Object.entries(p.social_accounts || {}).filter(([, v]) => v).map(([k]) => k).join(', ') || 'none');
       if (!j.profiles) console.log('status', r.status, Object.keys(j));
     } catch { console.log('status', r.status, t.slice(0, 300)); }
+    // Status of recent uploads and of the scheduled jobs listed in shorts/status-jobs.txt (read-only).
+    const jobs = fs.existsSync(path.join(__dirname, 'status-jobs.txt')) ? fs.readFileSync(path.join(__dirname, 'status-jobs.txt'), 'utf8').split('\n').map(x => x.trim()).filter(Boolean) : [];
+    for (const line of jobs) {
+      const [label, id] = line.split(/\s+/);
+      const sr = await fetch(`${API}/uploadposts/status?job_id=${id}`, { headers: auth });
+      const st = await sr.text();
+      try { const j = JSON.parse(st); console.log('JOB', label, id.slice(0, 8), j.status, (j.results || []).map(x => `${x.platform}:${x.success ? 'ok' : (x.status || 'fail')}${x.post_url ? ' ' + x.post_url : ''}${x.message && !x.success ? ' ' + String(x.message).slice(0, 120) : ''}`).join(' | ')); }
+      catch { console.log('JOB', label, sr.status, st.slice(0, 200)); }
+    }
+    const hr = await fetch(`${API}/uploadposts/history?limit=50&page=1`, { headers: auth });
+    try { const j = await hr.json(); for (const h of j.history || []) console.log('HIST', h.upload_timestamp, h.platform, h.success ? 'ok' : 'FAIL', (h.post_title || '').slice(0, 40).replace(/\s+/g, ' '), h.post_url || '', h.error_message ? 'ERR ' + String(h.error_message).slice(0, 150) : ''); console.log('in_progress', (j.in_progress || []).length, 'total', j.total); } catch (e) { console.log('history status', hr.status); }
     process.exit(r.ok ? 0 : 1);
   }
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'posts.json'), 'utf8'));
