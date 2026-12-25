@@ -1,5 +1,5 @@
 // Title: Episode 910 — The UFO law that keeps getting cut: scene, caption and cover data
-const ISSUE = 'EP 01';
+const ISSUE = 'EPISODE 01';
 const CTA_TOKENS = 5; // "evolve the cosmos dot com." -> one caption token
 const VIDEOS = {
   v1: {

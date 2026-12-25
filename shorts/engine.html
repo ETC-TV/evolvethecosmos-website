@@ -117,7 +117,7 @@ window.renderAt=function(t,bare){
  if(ART){drawArt(t,!bare&&t>=V.ctaAt,bare);}else{ctx.drawImage(bgc,0,0);
  for(const s of stars){const o=0.25+0.6*Math.abs(Math.sin(s.p+t*s.s));ctx.fillStyle=`rgba(232,232,240,${o})`;ctx.beginPath();ctx.arc(s.x,(s.y-t*6*s.s+H)%H,s.r,0,6.3);ctx.fill();}}
  // header
- ctx.font='700 30px Orb';ctx.fillStyle=C;ctx.textAlign='left';spaced('UAP RESEARCH DESK',90,190,6,'left');ctx.fillStyle=DIM;ctx.font='500 28px Orb';ctx.textAlign='right';ctx.fillText('ISSUE '+(typeof ISSUE!=='undefined'?ISSUE:'001'),W-90,190);ctx.fillStyle='rgba(0,245,255,0.25)';ctx.fillRect(90,220,W-180,2);
+ ctx.font='700 30px Orb';ctx.fillStyle=C;ctx.textAlign='left';spaced('UAP RESEARCH DESK',90,190,6,'left');ctx.fillStyle=DIM;ctx.font='500 28px Orb';ctx.textAlign='right';ctx.fillText((typeof ISSUE!=='undefined'&&/^EPISODE/.test(ISSUE)?'':'ISSUE ')+(typeof ISSUE!=='undefined'?ISSUE:'001'),W-90,190);ctx.fillStyle='rgba(0,245,255,0.25)';ctx.fillRect(90,220,W-180,2);
  ctx.fillStyle='rgba(0,245,255,0.15)';ctx.fillRect(90,240,W-180,6);ctx.fillStyle=C;ctx.fillRect(90,240,(W-180)*Math.min(1,t/(V.dur+1.5)),6);
  if(ART){ctx.font='700 22px Orb';ctx.fillStyle='rgba(232,232,240,0.6)';ctx.textAlign='right';spaced('AI ILLUSTRATION',W-90,290,3,'right');ctx.textAlign='left';}
  // scenes
