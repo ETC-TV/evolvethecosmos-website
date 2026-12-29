@@ -2,7 +2,7 @@
 # Triggered by pushing files (Claude's cloud sessions can push but cannot start workflows), or by hand from the Actions tab.
 #   push shorts/issues/NNN/scripts.json (any branch but main) -> voice : voices the scripts as Manu, commits voice/*.mp3 + timings
 #   push shorts/issues/NNN/data.js      (any branch but main) -> render: renders + mixes, puts finals on draft release "shorts-NNN"
-#   push shorts/issues/NNN/posts.json   (main only, = Papi approved) -> post: schedules the finals on Upload-Post, once only
+#   push shorts/issues/NNN/posts.json   (main only, = Papi approved) -> post: schedules the finals on Upload-Post (TikTok and YouTube only; Meta goes through Muse), once only
 #   push shorts/check.txt (any branch)                                -> check: lists connected Upload-Post accounts
 # Every run writes its result to the draft release notes of "shorts-NNN" (or "shorts-check"), where the cloud session reads it.
 name: UAP shorts
