@@ -11,7 +11,7 @@ Nothing is posted until Papi approves and `posts.json` lands on `main`.
 3. Write `issues/NNN/data.js` (scenes, CTA, covers; see `issues/001/data.js`) with `starts`/`dur` copied from the voice JSON.
 4. Push it: stage **render** runs. Finals, covers and check stills go to the draft release `shorts-NNN` (visible only to repo admins).
 5. After approval, push `issues/NNN/posts.json` to `main`: stage **post** runs. It schedules each video on
-   TikTok, YouTube Shorts and Instagram Reels through Upload-Post, once only.
+   TikTok and YouTube Shorts through Upload-Post, once only. Instagram and Facebook Reels (and Threads) never go through Upload-Post: Muse schedules them from a public mp4 URL.
 
 Secrets: `ELEVENLABS_API_KEY`, `UPLOAD_POST_API_KEY`. Push a change to `shorts/check.txt` to run **check** (keys + connected accounts; result on release `shorts-check`).
 Local tools: `voice.js`, `apply-voice.js`, `make.js`, `mux.sh`, `post.js`, `engine.html`.

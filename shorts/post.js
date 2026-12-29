@@ -1,9 +1,11 @@
-// Title: UAP Research Desk — schedule an approved issue's shorts on TikTok, YouTube Shorts and Instagram Reels
+// Title: UAP Research Desk — schedule an approved issue's shorts on TikTok and YouTube Shorts (Meta goes through Muse, never Upload-Post)
 // Usage: UPLOAD_POST_API_KEY=... node post.js issues/NNN [--check]
 // Reads issues/NNN/posts.json and the final MP4s in issues/NNN/final/ (the workflow downloads them from the
 // issue's draft release first). Each post is scheduled on Upload-Post for its `at` time on every platform listed.
-// posts.json: {"profile":"uap","platforms":["tiktok","youtube","instagram"],
+// posts.json: {"profile":"uap","platforms":["tiktok","youtube"],
 //   "posts":[{"video":"UAP-NNN-slug","at":"2026-12-21T19:00:00-05:00","title":"YouTube title","caption":"caption + #tags"}]}
+// Instagram, Facebook and Threads are never sent to Upload-Post (Papi, 2026-12-27): they are dropped below with a warning;
+// Instagram Reels and Facebook Reels are scheduled in Muse from a public mp4 URL.
 // --check only lists the Upload-Post profiles and their connected accounts; it schedules nothing.
 const fs = require('fs'), path = require('path');
 const KEY = process.env.UPLOAD_POST_API_KEY, API = 'https://api.upload-post.com/api';
@@ -24,7 +26,11 @@ const auth = { Authorization: `Apikey ${KEY}` };
     process.exit(r.ok ? 0 : 1);
   }
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'posts.json'), 'utf8'));
-  const platforms = cfg.platforms || ['tiktok', 'youtube', 'instagram'];
+  const META = ['instagram', 'facebook', 'threads'];
+  const wanted = cfg.platforms || ['tiktok', 'youtube'];
+  const dropped = wanted.filter(x => META.includes(x));
+  if (dropped.length) console.warn('Not posting to', dropped.join(', '), 'via Upload-Post: Meta posts go through Muse.');
+  const platforms = wanted.filter(x => !META.includes(x));
   let failed = 0;
   for (const p of cfg.posts) {
     const file = path.join(dir, 'final', `${p.video}.mp4`);
